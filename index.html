@@ -38,6 +38,9 @@
   <main id="title">
     <h1>モンキーバランス<br><small>シミュレーター</small></h1>
     <div class="panel">
+      <p>どの木で遊ぶ？</p>
+      <div id="stages"></div>
+      <p id="stage-text"></p>
       <p>何人で遊ぶ？</p>
       <div class="players">
         <button type="button" class="primary" data-players="2">2人</button>
@@ -55,7 +58,7 @@
     <h2 id="result-title"></h2>
     <p id="result-text"></p>
     <button id="again" class="primary" type="button">もう一度</button>
-    <button id="change" class="small" type="button">人数を変える</button>
+    <button id="change" class="small" type="button">木と人数を変える</button>
   </section>
 
   <p id="error">ゲームを表示できませんでした。ブラウザを最新版にして、もう一度開いてください。</p>
@@ -65,6 +68,7 @@
     <ul>
       <li>順番に猿を1匹ずつ、葉っぱの台に置きます。</li>
       <li>大きい猿ほど重く、台の端に置くほど大きく傾きます。</li>
+      <li>高い所に置くほど木は不安定に、くぼ地に置くと安定します。</li>
       <li>猿が増えるほど、木は倒れやすくなります。</li>
       <li>木を倒した人の負けです。</li>
       <li>「次」には、次の人に来る猿が出ます。</li>

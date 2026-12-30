@@ -141,8 +141,12 @@ h1 { font-size: min(11.4vw, 3.4rem); font-weight: 900; line-height: 1.08; white-
 h1 small { font-size: .42em; letter-spacing: .2em; }
 .panel { width: min(100%, 456px); padding: 18px; border-radius: 22px; background: var(--paper); text-align: center; }
 .panel > p { font-weight: 700; }
-.players { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
-.players .primary { padding: 0; min-height: 64px; font-size: 1.4rem; }
+.players { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
+.players .primary { padding: 0; min-height: 56px; font-size: 1.4rem; }
+#stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+#stages button { min-height: 48px; padding: 0 2px; border-radius: 14px; background: #f1e6d0; font-size: clamp(.72rem, 3.7vw, .95rem); white-space: nowrap; }
+#stages [aria-pressed="true"] { background: #3d7f2f; color: #fff; }
+.panel #stage-text { margin: 4px 0 8px; font-size: .85rem; font-weight: 400; }
 .sub { display: flex; justify-content: center; gap: 10px; }
 .panel .small, dialog .small { background: #f1e6d0; }
 
