@@ -5,11 +5,16 @@ import { PLAYERS, STAGES, balance } from './rules.js';
 const TRUNK_H = 5.5;
 const TOP_Y = 0.13; // 高さ0の地面
 const PAD_Y = TOP_Y + 0.04;
-const LEVEL = 0.4; // 高さ1段ぶん
-const MAX_TILT = THREE.MathUtils.degToRad(20);
 const SCALE = { 1: 0.76, 2: 0.87, 3: 1.02 };
 const PITCH = THREE.MathUtils.degToRad(58);
-const VIEW_Y = [4.8, 5.3, 5.6]; // ステージごとの視線の高さ。奥の猿が上の表示に重ならないようにする
+// ステージごとの見え方。level: 高さ1段ぶん、
+// tilt: 限界での表示角度（背の高い木は、奥の場所が隠れないように小さくする）、width: 画面の横幅に収める長さ、
+// y: 視線の高さ（奥の猿が上の表示に重ならないように上げる）、title: タイトルでの視線の高さ。
+const VIEWS = [
+  { level: 0.4, tilt: 20, width: 6.4, y: 4.8, title: 1.95 },
+  { level: 0.52, tilt: 13, width: 7, y: 4.9, title: 1.9 },
+  { level: 0.4, tilt: 17, width: 7.3, y: 5.5, title: 1.9 },
+];
 const UP = new THREE.Vector3(0, 1, 0);
 
 /* ---------- 形状の部品 ---------- */
@@ -241,8 +246,8 @@ function makeMonkey(player, size, ghost = false) {
 
 const LOOKS = [
   { leaf: ['#4f9e3a', '#3f8a35', '#66b244'], top: ['#5aa83e'], bark: ['#9a6236', '#7d4c28'], land: '#a9cf6c', grass: '#7fb04a' },
-  { leaf: ['#7fa82e', '#6a9428', '#98bd3c'], top: ['#6f9f2f', '#84b03a', '#9cc24a'], bark: ['#8a5a44', '#6b4030'], land: '#e3c983', grass: '#c39c4b' },
-  { leaf: ['#2f8a5a', '#25774e', '#45a06a'], top: ['#3f9a62', '#5aac6c', '#79bd78'], bark: ['#7a6a5c', '#5b4c42'], land: '#b5cdb9', grass: '#83a78c' },
+  { leaf: ['#1f6b4a', '#195a40', '#2a7d56'], top: ['#2c7f57', '#359061', '#43a06d'], bark: ['#7b4a30', '#5e3622'], land: '#dbe8ee', grass: '#a9c3cf' },
+  { leaf: ['#2f8a5a', '#25774e', '#45a06a'], top: ['#3f9a62', '#5aac6c', '#79bd78', '#97cc86'], bark: ['#7a6a5c', '#5b4c42'], land: '#b5cdb9', grass: '#83a78c' },
 ];
 
 // 葉を並べる。a は外向きの角度。
@@ -281,6 +286,25 @@ function solid(parts, flatShading = false) {
   return m;
 }
 
+// 台の縁から垂れる、先のとがった枝の輪。from〜to は枝の根元(0)から先(1)までの範囲。
+function skirt(radius, y, reach, drop, count, turn, from, to) {
+  const pos = [];
+  const point = (i, side, t) => {
+    // 根元では隣とつながり、先へ行くほど細くなる。
+    const a = ((i + turn + side * 0.5 * (1 - t)) / count) * Math.PI * 2;
+    const r = radius - 0.08 + (reach + 0.08) * t;
+    return [Math.sin(a) * r, y - drop * t * t, Math.cos(a) * r];
+  };
+  for (let i = 0; i < count; i++) {
+    const [a, b, c, d] = [point(i, -1, from), point(i, 1, from), point(i, 1, to), point(i, -1, to)];
+    pos.push(...a, ...d, ...c, ...a, ...c, ...b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 function makePuffs(y, color) {
   const puff = new THREE.IcosahedronGeometry(1, 1);
   return solid(Array.from({ length: 9 }, (_, i) => {
@@ -295,46 +319,74 @@ const baseDisc = (color) => ({ geo: new THREE.CylinderGeometry(2.52, 2.35, 0.26,
 const TERRAIN = [
   ({ leaf, top }) => [solid([baseDisc(top[0])]), makeLeaves(RIM, leaf), makePuffs(-0.38, leaf[1])],
 
-  // 奥へ向かって高くなる段々畑
+  // 雪をかぶったモミの木。3段の台のまわりに、ぎざぎざの枝を垂らす
   ({ leaf, top }) => {
-    const steps = [[-0.43, 2.5], [0.43, 2.47]].map(([edge, r], i) => {
-      const a = Math.asin(edge / r);
-      const shape = new THREE.Shape().absarc(0, 0, r, a, Math.PI - a);
-      shape.closePath();
-      const m = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(shape, { depth: LEVEL, bevelEnabled: false, curveSegments: 40 }),
-        [new THREE.MeshLambertMaterial({ color: top[i + 1] }), new THREE.MeshLambertMaterial({ color: '#a9743f' })],
-      );
-      m.rotation.x = -Math.PI / 2;
-      m.position.y = TOP_Y + i * LEVEL;
-      m.castShadow = m.receiveShadow = true;
-      return m;
-    });
-    return [solid([baseDisc(top[0])]), ...steps, makeLeaves(RIM, leaf), makePuffs(-0.38, leaf[1])];
+    const { level } = VIEWS[1];
+    const parts = [];
+    const tier = (y, r, thick, color) => parts.push({ geo: new THREE.CylinderGeometry(r, r, thick, 48), color, at: [0, y - thick / 2, 0] });
+    const fringe = (y, r, reach, drop, n, turn, color) => parts.push(
+      { geo: skirt(r, y, reach, drop, n, turn, 0, 0.72), color },
+      { geo: skirt(r, y, reach, drop, n, turn, 0.72, 1), color: '#f4fafc' },
+    );
+    // 台の下へ広がる枝。上から見ても円すい形に見えるよう、下ほど大きくする
+    fringe(TOP_Y - 1.35, 2.35, 1.15, 0.95, 18, 0, leaf[1]);
+    fringe(TOP_Y - 0.7, 2.3, 0.95, 0.85, 18, 0.5, leaf[0]);
+    fringe(TOP_Y - 0.03, 2.6, 0.45, 0.6, 20, 0, leaf[2]);
+    tier(TOP_Y, 2.64, 0.4, top[0]);
+    fringe(TOP_Y + level - 0.02, 1.5, 0.34, 0.5, 14, 0, leaf[2]);
+    tier(TOP_Y + level, 1.52, level, top[1]);
+    fringe(TOP_Y + 2 * level - 0.05, 0.5, 0.3, 0.52, 9, 0, leaf[2]);
+    tier(TOP_Y + 2 * level, 0.52, level, top[2]);
+    // 金色の飾り玉
+    for (const [n, r, y] of [[20, 2.86, TOP_Y - 0.3], [14, 1.72, TOP_Y + level - 0.3]]) {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.5) / n) * Math.PI * 2;
+        parts.push({ geo: ball, color: i % 2 ? '#ffd34d' : '#fff3c4', at: [Math.sin(a) * r, y, Math.cos(a) * r], scale: [0.085, 0.085, 0.085] });
+      }
+    }
+    const tree3 = solid(parts, true);
+    tree3.material.side = THREE.DoubleSide;
+
+    // てっぺんの星。中央の置き場所を囲む
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      const q = i % 2 ? 0.42 : 0.72;
+      shape.lineTo(q * Math.cos(a), q * Math.sin(a));
+    }
+    const star = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: false }),
+      new THREE.MeshLambertMaterial({ color: '#ffc928', emissive: '#6b4a00' }),
+    );
+    star.rotation.x = -Math.PI / 2;
+    star.position.y = TOP_Y + 2 * level - 0.045;
+    star.castShadow = star.receiveShadow = true;
+    return [tree3, star];
   },
 
   // 岩山・くぼ地・離れ島。置き場所ごとの円柱をつなげて地形を作る
   ({ leaf, top, bark }) => {
     const { slots } = STAGES[2];
+    const { level } = VIEWS[2];
     const R = 0.64;
+    const FLOOR = -1;
     const parts = [];
     const rocks = [];
     const leaves = [];
-    slots.forEach(({ x, y, h }, i) => {
+    slots.forEach(({ x, y, h, island }, i) => {
       const z = -y;
-      const island = i >= 15;
-      const ground = TOP_Y + (island ? h : Math.min(h, 0)) * LEVEL;
-      const bottom = island ? ground - 0.3 : -0.5;
-      const color = h < 0 ? '#2c7a50' : island ? top[1] : top[0];
+      const ground = TOP_Y + (island ? h : Math.min(h, 0)) * level;
+      const bottom = island ? ground - 0.3 : FLOOR;
+      const color = island ? top[Math.max(1, h)] : ['#1c5f45', '#2c7a50', top[0]][Math.min(h, 0) + 2];
       parts.push({ geo: new THREE.CylinderGeometry(R, 0.52, ground - bottom, 28), color, at: [x, (ground + bottom) / 2, z] });
       if (!island) {
         for (let k = 1; k <= h; k++) {
-          rocks.push({ geo: new THREE.CylinderGeometry(0.53, 0.57, LEVEL, 9), color: k > 1 ? '#c2b49d' : '#a89880', at: [x, TOP_Y + (k - 0.5) * LEVEL, z], rot: [0, i + k, 0] });
+          rocks.push({ geo: new THREE.CylinderGeometry(0.53, 0.57, level, 9), color: ['#a89880', '#b8a98f', '#cfc3ae'][k - 1], at: [x, TOP_Y + (k - 0.5) * level, z], rot: [0, i + k, 0] });
         }
-        if (h > 0) parts.push({ geo: new THREE.CylinderGeometry(0.49, 0.51, 0.03, 20), color: top[h], at: [x, TOP_Y + h * LEVEL + 0.01, z] });
+        if (h > 0) parts.push({ geo: new THREE.CylinderGeometry(0.49, 0.51, 0.03, 20), color: top[h], at: [x, TOP_Y + h * level + 0.01, z] });
       } else {
         // 幹から離れ島へ伸びる枝
-        const from = new THREE.Vector3(0, -1, 0);
+        const from = new THREE.Vector3(0, FLOOR - 0.5, 0);
         const to = new THREE.Vector3(x, bottom + 0.05, z);
         const dir = to.clone().sub(from);
         const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize()));
@@ -350,7 +402,7 @@ const TERRAIN = [
         leaves.push({ x: x + Math.sin(a) * 0.5, z: z + Math.cos(a) * 0.5, y: ground - 0.07, a, droop: 0.35, size: 0.5 });
       }
     });
-    return [solid(parts), solid(rocks, true), makeLeaves(leaves, leaf), makePuffs(-0.95, leaf[1])];
+    return [solid(parts), solid(rocks, true), makeLeaves(leaves, leaf), makePuffs(FLOOR - 0.35, leaf[1])];
   },
 ];
 
@@ -422,7 +474,7 @@ export function createScene(canvas) {
     const top = new THREE.Group();
     const trunk = makeTrunk(look.bark);
     const ground = makeGround(look.land, look.grass);
-    const spots = STAGES[i].slots.map((p) => new THREE.Vector3(p.x, PAD_Y + p.h * LEVEL, -p.y));
+    const spots = STAGES[i].slots.map((p) => new THREE.Vector3(p.x, PAD_Y + p.h * VIEWS[i].level, -p.y));
     const discs = spots.map((p) => {
       const m = new THREE.Mesh(padGeo, padFree);
       m.position.copy(p).y -= 0.04;
@@ -471,7 +523,8 @@ export function createScene(canvas) {
 
   function setTiltTarget(placed, over = false) {
     const b = balance(placed, stage);
-    const angle = over ? MAX_TILT * 1.12 : MAX_TILT * Math.min(1, b.ratio);
+    const maxTilt = THREE.MathUtils.degToRad(VIEWS[stage].tilt);
+    const angle = over ? maxTilt * 1.12 : maxTilt * Math.min(1, b.ratio);
     const k = b.moment > 1e-6 ? angle / b.moment : 0;
     tilt.tx = b.x * k;
     tilt.tz = -b.y * k;
@@ -496,9 +549,10 @@ export function createScene(canvas) {
   }
 
   function fit() {
+    const view = VIEWS[stage];
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = Math.max(6.4 / (2 * tan * camera.aspect), 10.8 / (2 * tan)) * zoom;
-    const target = new THREE.Vector3(0, preview ? 1.95 : VIEW_Y[stage] - (zoom - 1) * 5, 0);
+    const dist = Math.max(1 / camera.aspect, 1.7) * (view.width / (2 * tan)) * zoom;
+    const target = new THREE.Vector3(0, preview ? view.title : view.y - (zoom - 1) * 5, 0);
     camera.position.set(0, target.y + Math.sin(PITCH) * dist, Math.cos(PITCH) * dist);
     camera.lookAt(target);
     scene.fog.near = dist + 12;

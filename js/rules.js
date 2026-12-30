@@ -9,31 +9,35 @@ export const PLAYERS = [
 
 export const SIZE_NAMES = { 1: '小', 2: '中', 3: '大' };
 
-const ring = (count, radius) =>
+const ring = (count, radius, h = 0) =>
   Array.from({ length: count }, (_, i) => {
     const a = (i * 2 * Math.PI) / count;
-    return { x: radius * Math.cos(a), y: radius * Math.sin(a), h: 0 };
+    return { x: radius * Math.cos(a), y: radius * Math.sin(a), h };
   });
 
 // x は右、y は奥、h は高さの段（くぼ地は負）。
 const round = [{ x: 0, y: 0, h: 0 }, ...ring(6, 1), ...ring(12, 2)];
-const terraced = round.map((s) => ({ ...s, h: s.y > 0.43 ? 2 : s.y > -0.43 ? 1 : 0 }));
+// 下から12・6・1か所の3段。奥へ傾いても重なって見えにくい向きにそろえる。
+const fir = [{ x: 0, y: 0, h: 2 }, ...ring(6, 1.2, 1), ...ring(12, 2.25)];
 const rugged = [
-  // 岩山
-  [-0.9, 1.2, 1], [-1.9, 1.1, 1], [-1.3, 2.1, 2], [-0.2, 2, 1], [0.05, 0.75, 1],
+  // 岩山（奥が頂上）
+  [-1.3, 2.4, 3], [-2.25, 1.9, 2], [-0.35, 1.95, 2], [-1.3, 1.3, 1], [-2.4, 0.85, 1], [-0.3, 0.9, 1],
   // 平地
-  [-1, 0.15, 0], [-2, 0.05, 0], [0, -0.3, 0], [-0.9, -0.9, 0], [-1.9, -1, 0], [-0.4, -1.85, 0], [-1.45, -1.85, 0], [1.1, 0.35, 0],
+  [-1.45, 0.25, 0], [-0.4, -0.1, 0], [-2.5, -0.25, 0], [-1.6, -0.8, 0], [-2.4, -1.45, 0], [-1.4, -1.85, 0],
+  [-0.85, -2.8, 0], [0.75, 0.3, 0], [1.75, 0.55, 0], [1.7, -0.55, 0],
   // くぼ地
-  [0.9, -0.8, -1], [1.15, -1.85, -1],
+  [-0.5, -1.15, -1], [0.55, -0.75, -1], [1.05, -1.65, -1], [0.1, -2, -2],
   // 枝の先の離れ島
-  [1.35, 1.75, 2], [2.3, 1.2, 1], [2.4, -0.2, 0], [2, -1.25, 0],
-].map(([x, y, h]) => ({ x, y, h }));
+  [0.95, 2.4, 3, true], [1.85, 1.8, 3, true], [2.6, 1.05, 2, true], [2.75, -0.1, 1, true],
+  [2.55, -1.3, -1, true], [1.95, -2.3, 1, true], [0.95, -2.95, -1, true], [-1.9, -2.7, 0, true],
+].map(([x, y, h, island = false]) => ({ x, y, h, island }));
 
+// 傾き = bias（木がもともと持つ偏り）＋ Σ(重さ × 位置)
 // 限界 = base − step × 猿の数 − lift × Σ(重さ × 高さ)
 export const STAGES = [
-  { name: 'まるい木', text: '平らで遊びやすい、基本の木', slots: round, base: 8.4, step: 0.4, lift: 0 },
-  { name: 'だんだんの木', text: '奥ほど高い3段。高い所ほど不安定', slots: terraced, base: 9.2, step: 0.2, lift: 0.2 },
-  { name: 'でこぼこの木', text: '岩山・くぼ地・離れ島の難しい木', slots: rugged, base: 9.2, step: 0.35, lift: 0.2 },
+  { name: 'まるい木', text: '平らで遊びやすい、基本の木', slots: round, bias: [0, 0], base: 8.4, step: 0.4, lift: 0 },
+  { name: 'モミの木', text: 'てっぺんに近いほど高く、不安定', slots: fir, bias: [0, 0], base: 9.2, step: 0.3, lift: 0.2 },
+  { name: 'でこぼこの木', text: '最初から傾いた、28か所の最難関', slots: rugged, bias: [-0.8, 1], base: 12.1, step: 0.75, lift: 0.2 },
 ];
 
 const MIN_LIMIT = 0.4;
@@ -51,15 +55,14 @@ export function drawSize(rng = Math.random) {
 }
 
 export function balance(placed, stage) {
-  const { slots } = STAGES[stage];
-  let x = 0;
-  let y = 0;
+  const { slots, bias } = STAGES[stage];
+  let [x, y] = bias;
   for (const m of placed) {
     x += m.size * slots[m.slot].x;
     y += m.size * slots[m.slot].y;
   }
   const moment = Math.hypot(x, y);
-  return { x, y, moment, ratio: placed.length ? moment / limit(placed, stage) : 0 };
+  return { x, y, moment, ratio: moment / limit(placed, stage) };
 }
 
 export function createGame(players, stage, first, rng = Math.random) {

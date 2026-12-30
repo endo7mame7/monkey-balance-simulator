@@ -2,7 +2,8 @@ import { PLAYERS, SIZE_NAMES, STAGES, balance, canPlace, createGame, isValidStat
 import { setSound, sfx, unlock } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVE = 'monkey-balance:game';
+// 台の形を変えたら番号を上げ、古い配置の試合を読み込まないようにする。
+const SAVE = 'monkey-balance:game:2';
 const SOUND = 'monkey-balance:sound';
 const STAGE = 'monkey-balance:stage';
 
@@ -212,7 +213,6 @@ function bind() {
 function load() {
   try {
     const s = JSON.parse(store.get(SAVE));
-    if (s) s.stage ??= 0; // ステージ追加前の保存データ
     return isValidState(s) ? s : null;
   } catch {
     return null;

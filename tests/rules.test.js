@@ -6,10 +6,9 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const game = (over) => ({ ...createGame(2, 0, 0, seq(0)), ...over });
 
-test('どのステージも19か所で、猿どうしが重ならない間隔がある', () => {
-  assert.equal(STAGES.length, 3);
+test('どのステージも猿どうしが重ならない間隔がある', () => {
+  assert.deepEqual(STAGES.map((s) => s.slots.length), [19, 19, 28]);
   for (const { slots, name } of STAGES) {
-    assert.equal(slots.length, 19);
     slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
       assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.95, `${name} ${JSON.stringify([a, b])}`);
     }));
@@ -18,7 +17,7 @@ test('どのステージも19か所で、猿どうしが重ならない間隔が
 
 test('高い所に置くと限界が下がり、くぼ地に置くと上がる', () => {
   const at = (h) => limit([{ slot: STAGES[2].slots.findIndex((s) => s.h === h), size: 3 }], 2);
-  near(at(0) - at(2), 0.2 * 3 * 2);
+  near(at(0) - at(3), 0.2 * 3 * 3);
   near(at(-1) - at(0), 0.2 * 3);
 });
 
@@ -48,6 +47,12 @@ test('限界を超えたら置いた人の負け', () => {
   assert.equal(r.status, 'fallen');
   assert.equal(r.loser, 1);
   assert.equal(canPlace(r, 0), false);
+});
+
+test('でこぼこの木は、猿がいなくても傾いている', () => {
+  const b = balance([], 2);
+  assert.ok(b.x < 0 && b.y > 0 && b.ratio > 0.05 && b.ratio < 0.3);
+  assert.equal(balance([], 0).ratio, 0);
 });
 
 test('ちょうど限界なら倒れない', () => {
