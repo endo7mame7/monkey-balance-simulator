@@ -1,4 +1,4 @@
-// 効果音はすべて Web Audio で合成する。BGM は audio/bgm.mp3 をループ再生する。
+// 効果音はすべて Web Audio で合成する。BGM は audio/ の mp3 をループ再生する。
 // スマホのスピーカーは低音がほとんど出ないので、主な成分を 250Hz 以上に置く。
 let ctx = null;
 let out = null;
@@ -11,24 +11,28 @@ export const setSound = (value) => {
 };
 
 // iPhone では再生側で音量を変えられないため、BGM の音量はファイル側で下げてある。
-const bgm = new Audio('audio/bgm.mp3');
-bgm.loop = true;
-bgm.preload = 'none';
-let playing = false;
+const tracks = Object.fromEntries(['bgm', 'tense'].map((name) => {
+  const a = new Audio(`audio/${name}.mp3`);
+  a.loop = true;
+  a.preload = 'none';
+  return [name, a];
+}));
+let playing = null;
 
-// 試合中だけ true にする。restart で曲の頭から始める。
-export function setMusic(value, restart = false) {
-  playing = value;
-  if (restart) bgm.currentTime = 0;
+// 流す曲を決める。null で止める。曲が変わるとき、または restart のときは曲の頭から始める。
+export function setMusic(name, restart = false) {
+  if (name && (restart || name !== playing)) tracks[name].currentTime = 0;
+  // 切り替えで途切れないよう、試合が始まったら緊迫の曲も読み込んでおく。
+  if (name) tracks.tense.preload = 'auto';
+  playing = name;
   updateMusic();
 }
 
 // 操作の前などで再生を断られたら、次の操作の unlock でもう一度試す。
 function updateMusic() {
-  if (playing && on && !document.hidden) {
-    if (bgm.paused) bgm.play().catch(() => {});
-  } else {
-    bgm.pause();
+  for (const [name, a] of Object.entries(tracks)) {
+    if (name !== playing || !on || document.hidden) a.pause();
+    else if (a.paused) a.play().catch(() => {});
   }
 }
 

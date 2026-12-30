@@ -84,19 +84,28 @@ function select(slot) {
   else scene.showGhost(slot, state.turn, state.current);
 }
 
+// 5匹目以降に大きく傾いたら緊迫した曲へ、十分に立て直したら元の曲へ戻す。
+let tense = false;
+function updateBgm() {
+  const { ratio } = balance(state.placed, state.stage);
+  tense = state.placed.length >= 5 && ratio >= (tense ? 0.5 : 0.7);
+  setMusic(tense ? 'tense' : 'bgm');
+}
+
 function handoff() {
   renderHud();
   select(null);
   setPlayer($('handoff'), state.turn);
   $('handoff-name').innerHTML = `${markSvg(state.turn)}${PLAYERS[state.turn].name}の番です`;
   setPhase('handoff');
-  setMusic(true);
+  updateBgm();
 }
 
 function start(players, first) {
   state = createGame(players, stage, first);
   store.set(SAVE, JSON.stringify(state));
-  setMusic(true, true);
+  tense = false;
+  setMusic('bgm', true);
   scene.reset(stage);
   handoff();
 }
@@ -104,7 +113,7 @@ function start(players, first) {
 function toTitle() {
   state = null;
   store.remove(SAVE);
-  setMusic(false);
+  setMusic(null);
   setPhase('title');
   chooseStage(stage);
 }
@@ -129,6 +138,7 @@ async function confirmPlace() {
   await scene.drop(state.placed, state.status === 'fallen', () => {
     sfx.land(size);
     if (balance(state.placed, state.stage).ratio >= 0.8) sfx.creak();
+    if (state.status === 'playing') updateBgm();
   });
   if (state.status === 'playing') handoff();
   else finish();
@@ -137,7 +147,7 @@ async function confirmPlace() {
 async function finish() {
   setPhase('busy');
   const { status, loser, players, placed } = state;
-  setMusic(false); // 倒れる音と結果の音を聞かせる
+  setMusic(null); // 倒れる音と結果の音を聞かせる
   if (status === 'fallen') {
     await scene.fall(() => {
       sfx.crash();
