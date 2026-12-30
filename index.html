@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#bfe6e4">
+  <meta name="description" content="スマホ1台を回して遊ぶ、2〜4人用のバランスゲーム">
+  <title>モンキーバランスシミュレーター</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐵</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="modulepreload" href="vendor/three.module.min.js">
+</head>
+<body data-phase="loading">
+  <canvas id="stage" aria-label="葉っぱの台"></canvas>
+
+  <header class="hud">
+    <div class="hud-row">
+      <div id="turn" class="turn" aria-live="polite"></div>
+      <button class="sound small" type="button">音 ON</button>
+      <button id="quit-open" class="small" type="button">やめる</button>
+    </div>
+    <div class="cards">
+      <div class="card now"><span class="label">今の猿</span><div id="now" class="monkey"></div></div>
+      <div class="card"><span id="next-label" class="label">次</span><div id="next" class="monkey"></div></div>
+    </div>
+  </header>
+
+  <footer class="action">
+    <p id="hint">置く場所をタップ</p>
+    <button id="place" class="primary" type="button" disabled>ここに置く</button>
+  </footer>
+
+  <button id="handoff" type="button">
+    <strong id="handoff-name"></strong>
+    <span>スマホを渡して、タップで開始</span>
+  </button>
+
+  <main id="title">
+    <h1>モンキーバランス<br><small>シミュレーター</small></h1>
+    <div class="panel">
+      <p>何人で遊ぶ？</p>
+      <div class="players">
+        <button type="button" class="primary" data-players="2">2人</button>
+        <button type="button" class="primary" data-players="3">3人</button>
+        <button type="button" class="primary" data-players="4">4人</button>
+      </div>
+      <div class="sub">
+        <button id="help-open" class="small" type="button">遊び方</button>
+        <button class="sound small" type="button">音 ON</button>
+      </div>
+    </div>
+  </main>
+
+  <section id="result" class="panel" aria-live="polite">
+    <h2 id="result-title"></h2>
+    <p id="result-text"></p>
+    <button id="again" class="primary" type="button">もう一度</button>
+    <button id="change" class="small" type="button">人数を変える</button>
+  </section>
+
+  <p id="error">ゲームを表示できませんでした。ブラウザを最新版にして、もう一度開いてください。</p>
+
+  <dialog id="help">
+    <h2>遊び方</h2>
+    <ul>
+      <li>順番に猿を1匹ずつ、葉っぱの台に置きます。</li>
+      <li>大きい猿ほど重く、台の端に置くほど大きく傾きます。</li>
+      <li>猿が増えるほど、木は倒れやすくなります。</li>
+      <li>木を倒した人の負けです。</li>
+      <li>「次」には、次の人に来る猿が出ます。</li>
+    </ul>
+    <form method="dialog"><button class="primary">とじる</button></form>
+  </dialog>
+
+  <dialog id="quit">
+    <h2>この試合をやめますか？</h2>
+    <form method="dialog">
+      <button class="primary" value="no">続ける</button>
+      <button class="small" value="yes">やめてタイトルへ</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
