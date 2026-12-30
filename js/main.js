@@ -1,5 +1,5 @@
 import { PLAYERS, SIZE_NAMES, STAGES, balance, canPlace, createGame, isValidState, nextPlayer, place } from './rules.js';
-import { setSound, sfx, unlock } from './sound.js';
+import { setMusic, setSound, sfx, unlock } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 // 台の形を変えたら番号を上げ、古い配置の試合を読み込まないようにする。
@@ -90,11 +90,13 @@ function handoff() {
   setPlayer($('handoff'), state.turn);
   $('handoff-name').innerHTML = `${markSvg(state.turn)}${PLAYERS[state.turn].name}の番です`;
   setPhase('handoff');
+  setMusic(true);
 }
 
 function start(players, first) {
   state = createGame(players, stage, first);
   store.set(SAVE, JSON.stringify(state));
+  setMusic(true, true);
   scene.reset(stage);
   handoff();
 }
@@ -102,6 +104,7 @@ function start(players, first) {
 function toTitle() {
   state = null;
   store.remove(SAVE);
+  setMusic(false);
   setPhase('title');
   chooseStage(stage);
 }
@@ -134,6 +137,7 @@ async function confirmPlace() {
 async function finish() {
   setPhase('busy');
   const { status, loser, players, placed } = state;
+  setMusic(false); // 倒れる音と結果の音を聞かせる
   if (status === 'fallen') {
     await scene.fall(() => {
       sfx.crash();

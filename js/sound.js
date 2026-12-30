@@ -1,11 +1,36 @@
-// 効果音はすべて Web Audio で合成する。
+// 効果音はすべて Web Audio で合成する。BGM は audio/bgm.mp3 をループ再生する。
 // スマホのスピーカーは低音がほとんど出ないので、主な成分を 250Hz 以上に置く。
 let ctx = null;
 let out = null;
 let on = true;
 let silent = null;
 
-export const setSound = (value) => { on = value; };
+export const setSound = (value) => {
+  on = value;
+  updateMusic();
+};
+
+// iPhone では再生側で音量を変えられないため、BGM の音量はファイル側で下げてある。
+const bgm = new Audio('audio/bgm.mp3');
+bgm.loop = true;
+bgm.preload = 'none';
+let playing = false;
+
+// 試合中だけ true にする。restart で曲の頭から始める。
+export function setMusic(value, restart = false) {
+  playing = value;
+  if (restart) bgm.currentTime = 0;
+  updateMusic();
+}
+
+// 操作の前などで再生を断られたら、次の操作の unlock でもう一度試す。
+function updateMusic() {
+  if (playing && on && !document.hidden) {
+    if (bgm.paused) bgm.play().catch(() => {});
+  } else {
+    bgm.pause();
+  }
+}
 
 // 古い iOS 用。無音の音声を流している間は、消音スイッチが入っていても効果音が出る。
 function silentAudio() {
@@ -43,9 +68,13 @@ export function unlock() {
     out.connect(ctx.destination);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  updateMusic();
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) silent?.pause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) silent?.pause();
+  updateMusic();
+});
 
 // 準備が終わる前に鳴らそうとした音は、準備ができ次第鳴らす。古くなった音は捨てる。
 function whenReady(play) {
