@@ -17,10 +17,10 @@ const ring = (count, radius) =>
 
 // x は右、y は奥、h は高さの段（くぼ地は負）。
 const round = [{ x: 0, y: 0, h: 0 }, ...ring(6, 1), ...ring(12, 2)];
-// 下から9・7・5・3・1か所の5段。段ごとに向きをずらす。
-const fir = [[9, 3.2, 0], [7, 2.4, 0.5], [5, 1.6, 0], [3, 0.85, 0.5], [1, 0, 0]].flatMap(([count, radius, turn], h) =>
+// 下から12・6・1か所の3段。
+const fir = [[12, 2.65], [6, 1.45], [1, 0]].flatMap(([count, radius], h) =>
   Array.from({ length: count }, (_, i) => {
-    const a = ((i + turn) / count) * 2 * Math.PI - Math.PI / 2;
+    const a = (i / count) * 2 * Math.PI;
     return { x: radius * Math.cos(a), y: radius * Math.sin(a), h };
   }));
 const rugged = [
@@ -40,7 +40,7 @@ const rugged = [
 // 限界 = base − step × 猿の数 − lift × Σ(重さ × 高さ)
 export const STAGES = [
   { name: 'まるい木', text: '平らで遊びやすい、基本の木', slots: round, bias: [0, 0], base: 8.4, step: 0.4, lift: 0 },
-  { name: 'モミの木', text: '高い5段。上に置くほど一気に不安定', slots: fir, bias: [0, 0], base: 12.5, step: 0.3, lift: 0.2 },
+  { name: 'モミの木', text: '段差の大きい3段。上ほど一気に不安定', slots: fir, bias: [0, 0], base: 10.8, step: 0.35, lift: 0.3 },
   { name: 'でこぼこの木', text: '最初から傾いた、28か所の最難関', slots: rugged, bias: [-0.8, 1], base: 12.1, step: 0.75, lift: 0.2 },
 ];
 

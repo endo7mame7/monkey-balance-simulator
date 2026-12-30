@@ -3,7 +3,7 @@ import { setMusic, setSound, sfx, unlock } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 // 台の形を変えたら番号を上げ、古い配置の試合を読み込まないようにする。
-const SAVE = 'monkey-balance:game:3';
+const SAVE = 'monkey-balance:game:4';
 const SOUND = 'monkey-balance:sound';
 const STAGE = 'monkey-balance:stage';
 
@@ -79,7 +79,7 @@ function renderHud() {
 function select(slot) {
   selected = slot;
   $('place').disabled = slot === null;
-  $('hint').textContent = slot === null ? '置く場所をタップ・横になぞると木が回る' : '別の場所をタップで選び直し';
+  $('hint').textContent = slot === null ? '置く場所をタップ' : '別の場所をタップで選び直し';
   if (slot === null) scene.clearGhost();
   else scene.showGhost(slot, state.turn, state.current);
 }
@@ -204,36 +204,9 @@ function bind() {
     sfx.select();
     setPhase('aim');
   });
-  // 横になぞると木を回し、動かさずに離したら場所を選ぶ。
-  const canvas = $('stage');
-  let drag = null;
-  canvas.addEventListener('pointerdown', (e) => {
-    if (phase !== 'aim' || drag) return;
-    canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, t: e.timeStamp, speed: 0, moved: false };
-    scene.fling(0);
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== drag?.id || phase !== 'aim') return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
-    drag.moved = true;
-    const dx = e.clientX - drag.x;
-    drag.speed = (dx / Math.max(1, e.timeStamp - drag.t)) * 1000;
-    drag.x = e.clientX;
-    drag.t = e.timeStamp;
-    scene.rotate(dx);
-  });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== drag?.id) return;
-    const { moved, speed, t } = drag;
-    drag = null;
+  $('stage').addEventListener('pointerup', (e) => {
     if (phase !== 'aim') return;
-    if (moved) {
-      if (e.timeStamp - t < 80) scene.fling(speed);
-      return;
-    }
-    const box = canvas.getBoundingClientRect();
+    const box = e.currentTarget.getBoundingClientRect();
     const slot = scene.pick(e.clientX - box.left, e.clientY - box.top, (i) => canPlace(state, i));
     if (slot === null) return;
     sfx.select();
