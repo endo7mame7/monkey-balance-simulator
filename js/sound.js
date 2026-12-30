@@ -1,4 +1,4 @@
-// 効果音はすべて Web Audio で合成する。BGM は audio/ の mp3 をループ再生する。
+// 効果音はすべてその場で合成する。BGM は audio/ の mp3 をループ再生する。
 // スマホのスピーカーは低音がほとんど出ないので、主な成分を 250Hz 以上に置く。
 let ctx = null;
 let out = null;
@@ -10,29 +10,69 @@ export const setSound = (value) => {
   updateMusic();
 };
 
-// iPhone では再生側で音量を変えられないため、BGM の音量はファイル側で下げてある。
-const tracks = Object.fromEntries(['bgm', 'tense'].map((name) => {
-  const a = new Audio(`audio/${name}.mp3`);
-  a.loop = true;
-  a.preload = 'none';
-  return [name, a];
-}));
-let playing = null;
+// BGM。値は1周の秒数（tools/make_bgm.py が作る曲の長さ）。
+const TRACKS = { calm: (32 * 4 * 60) / 138, tense: (24 * 4 * 60) / 156 };
+// 曲の前後には、反対側の端と同じ音が余白として付いている。余白の中で折り返すので継ぎ目が出ない。
+const LOOP_PAD = 0.5;
+const loaded = {};
+let wanted = null;
+let current = null; // 鳴っている曲 { name, source, gain }
+let starting = null; // 読み込み中の曲の名前
 
-// 流す曲を決める。null で止める。曲が変わるとき、または restart のときは曲の頭から始める。
+function load(name) {
+  loaded[name] ??= fetch(`audio/${name}.mp3`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`BGM: ${r.status}`))))
+    // 古い Safari は Promise を返さないため、コールバックで受け取る。
+    .then((data) => new Promise((resolve, reject) => { ctx.decodeAudioData(data, resolve, reject); }))
+    .catch((e) => {
+      delete loaded[name]; // 次の機会に読み直す
+      throw e;
+    });
+  return loaded[name];
+}
+
+// 流す曲を決める。null で止める。restart なら同じ曲でも頭から始める。
 export function setMusic(name, restart = false) {
-  if (name && (restart || name !== playing)) tracks[name].currentTime = 0;
-  // 切り替えで途切れないよう、試合が始まったら緊迫の曲も読み込んでおく。
-  if (name) tracks.tense.preload = 'auto';
-  playing = name;
+  wanted = name;
+  if (restart) fadeOut();
   updateMusic();
 }
 
-// 操作の前などで再生を断られたら、次の操作の unlock でもう一度試す。
-function updateMusic() {
-  for (const [name, a] of Object.entries(tracks)) {
-    if (name !== playing || !on || document.hidden) a.pause();
-    else if (a.paused) a.play().catch(() => {});
+function fadeOut(seconds = 0.35) {
+  if (!current) return;
+  const { source, gain } = current;
+  const t = ctx.currentTime;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setTargetAtTime(0, t, seconds / 4);
+  source.stop(t + seconds);
+  current = null;
+}
+
+async function updateMusic() {
+  if (!ctx) return; // 最初の操作のときに unlock から呼ばれる
+  const name = on ? wanted : null;
+  if (current && current.name !== name) fadeOut();
+  if (!name || current || starting === name) return;
+  starting = name;
+  try {
+    const buffer = await load(name);
+    if (starting !== name) return;
+    starting = null;
+    if (current || !on || wanted !== name) return updateMusic();
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = LOOP_PAD / 2;
+    source.loopEnd = LOOP_PAD / 2 + TRACKS[name];
+    source.connect(gain).connect(ctx.destination);
+    source.start(0, LOOP_PAD);
+    current = { name, source, gain };
+    load('tense').catch(() => {}); // 切り替えで待たせないよう先に読む
+  } catch (e) {
+    // 曲がなくてもゲームは続ける。
+    if (starting === name) starting = null;
+    console.warn(e);
   }
 }
 
@@ -76,8 +116,12 @@ export function unlock() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) silent?.pause();
-  updateMusic();
+  if (document.hidden) {
+    silent?.pause();
+    ctx?.suspend().catch(() => {});
+  } else if (ctx) {
+    unlock(); // 断られても、次の操作で復帰する
+  }
 });
 
 // 準備が終わる前に鳴らそうとした音は、準備ができ次第鳴らす。古くなった音は捨てる。

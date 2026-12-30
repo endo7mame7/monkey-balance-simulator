@@ -89,7 +89,7 @@ let tense = false;
 function updateBgm() {
   const { ratio } = balance(state.placed, state.stage);
   tense = state.placed.length >= 5 && ratio >= (tense ? 0.5 : 0.7);
-  setMusic(tense ? 'tense' : 'bgm');
+  setMusic(tense ? 'tense' : 'calm');
 }
 
 function handoff() {
@@ -105,7 +105,7 @@ function start(players, first) {
   state = createGame(players, stage, first);
   store.set(SAVE, JSON.stringify(state));
   tense = false;
-  setMusic('bgm', true);
+  setMusic('calm', true);
   scene.reset(stage);
   handoff();
 }

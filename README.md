@@ -15,3 +15,5 @@ npm i three@0.188.0 esbuild
 echo "export * from 'three';" > entry.js
 npx esbuild entry.js --bundle --minify --format=esm --outfile=three.module.min.js
 ```
+
+BGM（`audio/`）はこのゲーム用のオリジナル曲。`python3 tools/make_bgm.py`（numpy と ffmpeg が必要）で作り直せる。
