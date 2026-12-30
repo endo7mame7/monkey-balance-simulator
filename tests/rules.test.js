@@ -7,10 +7,10 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const game = (over) => ({ ...createGame(2, 0, 0, seq(0)), ...over });
 
 test('どのステージも猿どうしが重ならない間隔がある', () => {
-  assert.deepEqual(STAGES.map((s) => s.slots.length), [19, 19, 28]);
+  assert.deepEqual(STAGES.map((s) => s.slots.length), [19, 25, 28]);
   for (const { slots, name } of STAGES) {
     slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.95, `${name} ${JSON.stringify([a, b])}`);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.h === b.h ? 0.95 : 0.75), `${name} ${JSON.stringify([a, b])}`);
     }));
   }
 });

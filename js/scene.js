@@ -6,14 +6,14 @@ const TRUNK_H = 5.5;
 const TOP_Y = 0.13; // 高さ0の地面
 const PAD_Y = TOP_Y + 0.04;
 const SCALE = { 1: 0.76, 2: 0.87, 3: 1.02 };
-const PITCH = THREE.MathUtils.degToRad(58);
 // ステージごとの見え方。level: 高さ1段ぶん、
-// tilt: 限界での表示角度（背の高い木は、奥の場所が隠れないように小さくする）、width: 画面の横幅に収める長さ、
+// tilt: 限界での表示角度（背の高い木は、奥の場所が隠れないように小さくする）、pitch: 見下ろす角度、
+// width: 画面の横幅に収める長さ、
 // y: 視線の高さ（奥の猿が上の表示に重ならないように上げる）、title: タイトルでの視線の高さ。
 const VIEWS = [
-  { level: 0.4, tilt: 20, width: 6.4, y: 4.8, title: 1.95 },
-  { level: 0.52, tilt: 13, width: 7, y: 4.9, title: 1.9 },
-  { level: 0.4, tilt: 17, width: 7.3, y: 5.5, title: 1.9 },
+  { level: 0.4, tilt: 20, pitch: 58, width: 6.4, y: 4.8, title: 1.95 },
+  { level: 1.05, tilt: 13, pitch: 44, width: 8, y: 6.5, title: 3.6 },
+  { level: 0.4, tilt: 17, pitch: 58, width: 7.3, y: 5.5, title: 1.9 },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -319,31 +319,29 @@ const baseDisc = (color) => ({ geo: new THREE.CylinderGeometry(2.52, 2.35, 0.26,
 const TERRAIN = [
   ({ leaf, top }) => [solid([baseDisc(top[0])]), makeLeaves(RIM, leaf), makePuffs(-0.38, leaf[1])],
 
-  // 雪をかぶったモミの木。3段の台のまわりに、ぎざぎざの枝を垂らす
+  // 雪をかぶったモミの木。5段の棚のまわりに、ぎざぎざの枝を垂らす
   ({ leaf, top }) => {
     const { level } = VIEWS[1];
     const parts = [];
-    const tier = (y, r, thick, color) => parts.push({ geo: new THREE.CylinderGeometry(r, r, thick, 48), color, at: [0, y - thick / 2, 0] });
     const fringe = (y, r, reach, drop, n, turn, color) => parts.push(
       { geo: skirt(r, y, reach, drop, n, turn, 0, 0.72), color },
       { geo: skirt(r, y, reach, drop, n, turn, 0.72, 1), color: '#f4fafc' },
     );
-    // 台の下へ広がる枝。上から見ても円すい形に見えるよう、下ほど大きくする
-    fringe(TOP_Y - 1.35, 2.35, 1.15, 0.95, 18, 0, leaf[1]);
-    fringe(TOP_Y - 0.7, 2.3, 0.95, 0.85, 18, 0.5, leaf[0]);
-    fringe(TOP_Y - 0.03, 2.6, 0.45, 0.6, 20, 0, leaf[2]);
-    tier(TOP_Y, 2.64, 0.4, top[0]);
-    fringe(TOP_Y + level - 0.02, 1.5, 0.34, 0.5, 14, 0, leaf[2]);
-    tier(TOP_Y + level, 1.52, level, top[1]);
-    fringe(TOP_Y + 2 * level - 0.05, 0.5, 0.3, 0.52, 9, 0, leaf[2]);
-    tier(TOP_Y + 2 * level, 0.52, level, top[2]);
-    // 金色の飾り玉
-    for (const [n, r, y] of [[20, 2.86, TOP_Y - 0.3], [14, 1.72, TOP_Y + level - 0.3]]) {
-      for (let i = 0; i < n; i++) {
-        const a = ((i + 0.5) / n) * Math.PI * 2;
-        parts.push({ geo: ball, color: i % 2 ? '#ffd34d' : '#fff3c4', at: [Math.sin(a) * r, y, Math.cos(a) * r], scale: [0.085, 0.085, 0.085] });
+    fringe(TOP_Y - 0.6, 3.1, 0.95, 1.1, 20, 0.5, leaf[1]);
+    // 5段の棚。下の段に置いた猿の頭が入るよう、棚の下は芯を細くする
+    [3.62, 2.8, 2, 1.27, 0.55].forEach((r, h) => {
+      const y = TOP_Y + h * level;
+      parts.push({ geo: new THREE.CylinderGeometry(r, r, 0.12, 40), color: top[h % 3], at: [0, y - 0.06, 0] });
+      parts.push({ geo: new THREE.CylinderGeometry(r * 0.78, r * 0.86, level - 0.12, 20), color: leaf[1], at: [0, y - 0.12 - (level - 0.12) / 2, 0] });
+      const n = Math.max(8, Math.round(r * 7));
+      fringe(y - 0.03, r, h ? 0.1 : 0.4, h ? 0.62 : 0.8, n, 0, leaf[h % 2 ? 2 : 0]);
+      // 金色の飾り玉
+      const balls = Math.round(r * 4.5);
+      for (let i = 0; i < balls; i++) {
+        const a = ((i + 0.5) / balls) * Math.PI * 2;
+        parts.push({ geo: ball, color: i % 2 ? '#ffd34d' : '#fff3c4', at: [Math.sin(a) * (r + 0.05), y - 0.16, Math.cos(a) * (r + 0.05)], scale: [0.08, 0.08, 0.08] });
       }
-    }
+    });
     const tree3 = solid(parts, true);
     tree3.material.side = THREE.DoubleSide;
 
@@ -359,7 +357,7 @@ const TERRAIN = [
       new THREE.MeshLambertMaterial({ color: '#ffc928', emissive: '#6b4a00' }),
     );
     star.rotation.x = -Math.PI / 2;
-    star.position.y = TOP_Y + 2 * level - 0.045;
+    star.position.y = TOP_Y + 4 * level - 0.045;
     star.castShadow = star.receiveShadow = true;
     return [tree3, star];
   },
@@ -450,10 +448,9 @@ export function createScene(canvas) {
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 120);
   scene.add(new THREE.HemisphereLight('#fffbe8', '#7d9a5a', 1.75));
   const sun = new THREE.DirectionalLight('#fff0cf', 2.2);
-  sun.position.set(-5, 15, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 9, bottom: -9, near: 1, far: 34 });
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 11, bottom: -9, near: 1, far: 50 });
   sun.shadow.normalBias = 0.04;
   scene.add(sun);
 
@@ -462,6 +459,9 @@ export function createScene(canvas) {
   crown.position.y = TRUNK_H;
   tree.add(crown);
   scene.add(tree);
+
+  let yaw = 0; // 木を回した角度（実際にはカメラと光をまわりで動かす）
+  let spin = 0;
 
   const padFree = new THREE.MeshLambertMaterial({ color: '#d8ec9a' });
   const padUsed = new THREE.MeshLambertMaterial({ color: '#4a9335' });
@@ -474,6 +474,7 @@ export function createScene(canvas) {
     const top = new THREE.Group();
     const trunk = makeTrunk(look.bark);
     const ground = makeGround(look.land, look.grass);
+    const solids = TERRAIN[i](look);
     const spots = STAGES[i].slots.map((p) => new THREE.Vector3(p.x, PAD_Y + p.h * VIEWS[i].level, -p.y));
     const discs = spots.map((p) => {
       const m = new THREE.Mesh(padGeo, padFree);
@@ -481,11 +482,11 @@ export function createScene(canvas) {
       m.receiveShadow = true;
       return m;
     });
-    top.add(...TERRAIN[i](look), ...discs);
+    top.add(...solids, ...discs);
     crown.add(top);
     tree.add(trunk);
     scene.add(ground);
-    return { parts: [top, trunk, ground], spots, discs };
+    return { parts: [top, trunk, ground], solids, spots, discs };
   }
 
   let stage = 0;
@@ -553,7 +554,9 @@ export function createScene(canvas) {
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = Math.max(1 / camera.aspect, 1.7) * (view.width / (2 * tan)) * zoom;
     const target = new THREE.Vector3(0, preview ? view.title : view.y - (zoom - 1) * 5, 0);
-    camera.position.set(0, target.y + Math.sin(PITCH) * dist, Math.cos(PITCH) * dist);
+    const pitch = THREE.MathUtils.degToRad(view.pitch);
+    camera.position.set(0, target.y + Math.sin(pitch) * dist, Math.cos(pitch) * dist).applyAxisAngle(UP, yaw);
+    sun.position.set(-7, 21, 8.4).applyAxisAngle(UP, yaw);
     camera.lookAt(target);
     scene.fog.near = dist + 12;
     scene.fog.far = dist + 42;
@@ -601,6 +604,7 @@ export function createScene(canvas) {
       }
     }
     if (!falling.loose) return;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     for (const m of monkeys) {
       const { v, spin } = m.userData;
       if (!v) continue;
@@ -610,9 +614,10 @@ export function createScene(canvas) {
       m.rotation.y += spin.y * dt;
       m.rotation.z += spin.z * dt;
       // 縦長の画面から飛び出さないように左右を止める。
-      if (Math.abs(m.position.x) > 3.6) {
-        m.position.x = Math.sign(m.position.x) * 3.6;
-        v.x *= -0.4;
+      const side = m.position.dot(right);
+      if (Math.abs(side) > 3.6) {
+        m.position.addScaledVector(right, Math.sign(side) * 3.6 - side);
+        v.addScaledVector(right, -1.4 * v.dot(right));
       }
       if (m.position.y < 0.02 && v.y < 0) {
         m.position.y = 0.02;
@@ -623,7 +628,7 @@ export function createScene(canvas) {
           // 着地したら起き上がって座る。
           m.userData.v = null;
           const from = m.quaternion.clone();
-          const to = new THREE.Quaternion().setFromAxisAngle(UP, Math.random() - 0.5);
+          const to = new THREE.Quaternion().setFromAxisAngle(UP, yaw + Math.random() - 0.5);
           run(0.35, (q) => m.quaternion.slerpQuaternions(from, to, q));
         }
       }
@@ -657,6 +662,7 @@ export function createScene(canvas) {
       leanQuaternion(crown.quaternion, x * 0.82, z * 0.82);
       for (const m of monkeys) {
         const u = m.userData;
+        m.rotation.y = yaw; // いつもこちらを向く
         if (u.busy) continue;
         const floor = u.home.y;
         const bob = calm.matches ? 0 : danger >= 0.8 ? Math.abs(Math.sin(clock * 9 + u.phase)) * 0.06 : 0;
@@ -665,7 +671,13 @@ export function createScene(canvas) {
         m.scale.set(u.scale * (1 - breathe / 2), u.scale * (1 + breathe), u.scale * (1 - breathe / 2));
       }
     }
+    if (ghost) ghost.rotation.y = yaw;
     if (ghost) ghost.position.y = ghost.userData.home.y + 0.08 + (calm.matches ? 0 : Math.sin(clock * 5) * 0.05);
+    if (Math.abs(spin) > 0.02) {
+      yaw += spin * dt;
+      spin *= Math.exp(-dt * 5);
+      fit();
+    }
     if (Math.abs(zoom - zoomTarget) > 1e-3) {
       zoom += (zoomTarget - zoom) * Math.min(1, dt * 3.5);
       fit();
@@ -686,9 +698,31 @@ export function createScene(canvas) {
     return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h };
   }
 
+  // 木の陰に隠れていないか。中央と前後左右の5点のどれかが見えればよい。
+  const ray = new THREE.Raycaster();
+  function slotVisible(i) {
+    return [[0, 0], [0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]].some(([dx, dz]) => {
+      v.set(slotPos[i].x + dx, slotPos[i].y + 0.05, slotPos[i].z + dz).applyMatrix4(crown.matrixWorld).sub(camera.position);
+      ray.far = v.length() - 0.02;
+      ray.set(camera.position, v.normalize());
+      return ray.intersectObjects(built[stage].solids, false).length === 0;
+    });
+  }
+
   return {
     wait,
     slotScreen,
+
+    // 横になぞった画素数だけ木を回す。
+    rotate(dx) {
+      yaw -= (dx / size.w) * Math.PI;
+      spin = 0;
+      fit();
+    },
+    // 指を離したあとの勢い（画素/秒）。
+    fling(speed) {
+      if (!calm.matches) spin = THREE.MathUtils.clamp((-speed / size.w) * Math.PI, -6, 6);
+    },
 
     // 盤面を作り直す。続きからの再開にも使う。preview はタイトル用の引いた画角。
     reset(nextStage, placed = [], asPreview = false) {
@@ -703,13 +737,14 @@ export function createScene(canvas) {
       for (const p of pads) p.material = padFree;
       placed.forEach(addMonkey);
       preview = asPreview;
+      yaw = spin = 0;
       zoom = zoomTarget = preview ? 1.4 : 1;
       fit();
       setTiltTarget(placed);
       Object.assign(tilt, { x: tilt.tx, z: tilt.tz, vx: 0, vz: 0 });
     },
 
-    // タップ位置に最も近い空き場所。遠ければ null。
+    // タップ位置に最も近い、見えている空き場所。遠ければ null。
     pick(x, y, isFree) {
       let best = null;
       let bestD = Math.max(30, size.w / 11);
@@ -717,7 +752,7 @@ export function createScene(canvas) {
         if (!isFree(i)) return;
         const p = slotScreen(i);
         const d = Math.hypot(p.x - x, p.y - y);
-        if (d < bestD) [best, bestD] = [i, d];
+        if (d < bestD && slotVisible(i)) [best, bestD] = [i, d];
       });
       return best;
     },
