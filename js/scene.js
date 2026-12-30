@@ -1,6 +1,6 @@
 // Three.js による描画と演出。勝敗の判定はしない。
 import * as THREE from '../vendor/three.module.min.js';
-import { PLAYERS, STAGES, balance } from './rules.js';
+import { FRONDS, PLAYERS, STAGES, balance } from './rules.js';
 
 const TRUNK_H = 5.5;
 const TOP_Y = 0.13; // 高さ0の地面
@@ -14,6 +14,7 @@ const VIEWS = [
   { level: 0.4, tilt: 20, pitch: 58, width: 6.4, y: 4.8, title: 1.95 },
   { level: 1, tilt: 9, pitch: 58, width: 7, y: 5.6, title: 2.3 },
   { level: 0.4, tilt: 17, pitch: 58, width: 7.3, y: 5.5, title: 1.9 },
+  { level: 0.45, tilt: 14, pitch: 56, width: 7.5, y: 5.2, title: 2.1 },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -248,6 +249,7 @@ const LOOKS = [
   { leaf: ['#4f9e3a', '#3f8a35', '#66b244'], top: ['#5aa83e'], bark: ['#9a6236', '#7d4c28'], land: '#a9cf6c', grass: '#7fb04a' },
   { leaf: ['#1f6b4a', '#195a40', '#2a7d56'], top: ['#2c7f57', '#359061', '#43a06d'], bark: ['#7b4a30', '#5e3622'], land: '#dbe8ee', grass: '#a9c3cf' },
   { leaf: ['#2f8a5a', '#25774e', '#45a06a'], top: ['#3f9a62', '#5aac6c', '#79bd78', '#97cc86'], bark: ['#7a6a5c', '#5b4c42'], land: '#b5cdb9', grass: '#83a78c' },
+  { leaf: ['#3f9b3c', '#2f8436', '#5db648'], top: ['#6cbf4c'], bark: ['#b98a58', '#94683c'], land: '#f3dfae', grass: '#b9b25a', sea: '#6fcbd6', palm: true },
 ];
 
 // 葉を並べる。a は外向きの角度。
@@ -402,6 +404,61 @@ const TERRAIN = [
     });
     return [solid(parts), solid(rocks, true), makeLeaves(leaves, leaf), makePuffs(FLOOR - 0.35, leaf[1])];
   },
+
+  // ヤシの木。中央から長い葉を放射状に垂らす
+  ({ leaf, top }) => {
+    const { level } = VIEWS[3];
+    // 葉の軸の高さ。置き場所の高さ（1.15 で1段、3.12 で −1段）を通る曲線
+    const spine = (d) => TOP_Y - 0.27 + level * (d < 1.15 ? 1 : 1 - (d - 1.15) / 0.985 - Math.max(0, d - 3.12) * 0.6);
+    const parts = [{ geo: new THREE.CylinderGeometry(0.62, 0.4, 0.5, 20), color: leaf[1], at: [0, TOP_Y + level - 0.27, 0] }];
+    FRONDS.forEach(({ angle, slots }, i) => {
+      const end = slots === 3 ? 3.85 : 2.9;
+      const turn = angle + Math.PI / 2; // 手前（+z）を0とする向き
+      const place = (d, side, y) => [Math.sin(turn) * d + Math.cos(turn) * side, y, Math.cos(turn) * d - Math.sin(turn) * side];
+      const blade = [];
+      const fingers = [];
+      const width = (d) => 0.47 * Math.min(1, (end - d) / 0.75, 0.55 + d / 2);
+      const steps = Math.round((end - 0.3) / 0.13);
+      for (let k = 0; k < steps; k++) {
+        const [a, b] = [0.3 + (k / steps) * (end - 0.3), 0.3 + ((k + 1) / steps) * (end - 0.3)];
+        for (const side of [-1, 1]) {
+          const [wa, wb] = [width(a) * side, width(b) * side];
+          const mid = [place(a, 0, spine(a) + 0.05), place(b, 0, spine(b) + 0.05)];
+          const edge = [place(a, wa, spine(a)), place(b, wb, spine(b))];
+          blade.push(...mid[0], ...edge[0], ...edge[1], ...mid[0], ...edge[1], ...mid[1]);
+          // 縁から先へ向かって垂れる細い葉
+          const reach = 0.3 * Math.min(1, 0.4 + (end - a) / 1.5);
+          const tip = place(b + 0.24, wb + reach * side, spine(b) - 0.24);
+          fingers.push(...edge[0], ...tip, ...edge[1]);
+        }
+      }
+      const mesh = (pos) => {
+        // どの三角形も表が上を向くよう、下向きのものは頂点の順を入れ替える。
+        for (let k = 0; k < pos.length; k += 9) {
+          const up = (pos[k + 5] - pos[k + 2]) * (pos[k + 6] - pos[k]) - (pos[k + 3] - pos[k]) * (pos[k + 8] - pos[k + 2]);
+          if (up < 0) pos.splice(k + 3, 6, ...pos.slice(k + 6, k + 9), ...pos.slice(k + 3, k + 6));
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+      };
+      parts.push({ geo: mesh(blade), color: i % 2 ? leaf[0] : leaf[2] }, { geo: mesh(fingers), color: i % 2 ? leaf[1] : leaf[0] });
+    });
+    // 置き場所を支える葉の束
+    for (const { x, y, h } of STAGES[3].slots) {
+      parts.push({ geo: new THREE.CylinderGeometry(0.46, 0.3, 0.3, 20), color: top[0], at: [x, TOP_Y + h * level - 0.15, -y] });
+    }
+    // 葉の付け根のあいだにヤシの実
+    FRONDS.forEach(({ angle }, i) => {
+      const a = angle + Math.PI / 2 + Math.PI / 7;
+      const d = i % 2 ? 1.5 : 1.62;
+      parts.push({ geo: ball, color: i % 3 ? '#8a5a33' : '#6f4526', at: [Math.sin(a) * d, TOP_Y + level - 0.62, Math.cos(a) * d], scale: [0.25, 0.27, 0.25] });
+    });
+    const crown = solid(parts);
+    crown.material.side = THREE.DoubleSide;
+    return [crown];
+  },
 ];
 
 function makeTrunk([bark, ringColor]) {
@@ -418,18 +475,44 @@ function makeTrunk([bark, ringColor]) {
   return m;
 }
 
-function makeGround(color, grass) {
+// ゆるく曲がった、節のあるヤシの幹
+function makePalmTrunk([bark, ringColor]) {
+  const curve = new THREE.CatmullRomCurve3([[0.9, 0, 0.5], [0.75, 1.4, 0.42], [0.35, 3, 0.2], [0.05, 4.5, 0], [0, TRUNK_H + 0.3, 0]].map((p) => new THREE.Vector3(...p)));
+  const parts = [];
+  const N = 17;
+  for (let i = 0; i < N; i++) {
+    const a = curve.getPoint(i / N);
+    const b = curve.getPoint((i + 1) / N);
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()));
+    const w = 0.4 - 0.16 * (i / N);
+    parts.push({ geo: new THREE.CylinderGeometry(w * 1.12, w * 0.9, a.distanceTo(b) * 1.08, 12), color: i % 2 ? bark : ringColor, at: a.lerp(b, 0.5).toArray(), rot: [e.x, e.y, e.z] });
+  }
+  return solid(parts);
+}
+
+function makeGround({ land: color, grass, sea }) {
   const g = new THREE.Group();
-  const land = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color }));
+  const land = new THREE.Mesh(new THREE.CircleGeometry(sea ? 5.6 : 60, 48), new THREE.MeshLambertMaterial({ color }));
   land.rotation.x = -Math.PI / 2;
   land.receiveShadow = true;
+  const tufts = sea ? 20 : 46;
   const parts = [];
   const blade = new THREE.ConeGeometry(0.07, 0.4, 5);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < tufts; i++) {
     const a = i * 2.4;
     const r = 1.3 + i * 0.17;
     for (const d of [-0.1, 0, 0.1]) {
       parts.push({ geo: blade, color: grass, at: [Math.sin(a) * r + d, 0.15, Math.cos(a) * r], rot: [0, 0, -d * 4] });
+    }
+  }
+  if (sea) {
+    // 砂浜のまわりに波打ち際と海
+    for (const [radius, tone, y] of [[60, sea, -0.06], [6.3, '#d8f3f0', -0.03]]) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshLambertMaterial({ color: tone }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = y;
+      m.receiveShadow = true;
+      g.add(m);
     }
   }
   g.add(land, new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })));
@@ -470,8 +553,8 @@ export function createScene(canvas) {
   function buildStage(i) {
     const look = LOOKS[i];
     const top = new THREE.Group();
-    const trunk = makeTrunk(look.bark);
-    const ground = makeGround(look.land, look.grass);
+    const trunk = (look.palm ? makePalmTrunk : makeTrunk)(look.bark);
+    const ground = makeGround(look);
     const solids = TERRAIN[i](look);
     const spots = STAGES[i].slots.map((p) => new THREE.Vector3(p.x, PAD_Y + p.h * VIEWS[i].level, -p.y));
     const discs = spots.map((p) => {

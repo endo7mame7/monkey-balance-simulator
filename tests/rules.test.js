@@ -7,7 +7,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const game = (over) => ({ ...createGame(2, 0, 0, seq(0)), ...over });
 
 test('どのステージも猿どうしが重ならない間隔がある', () => {
-  assert.deepEqual(STAGES.map((s) => s.slots.length), [19, 19, 28]);
+  assert.deepEqual(STAGES.map((s) => s.slots.length), [19, 19, 28, 19]);
   for (const { slots, name } of STAGES) {
     slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
       assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.h === b.h ? 0.95 : 0.75), `${name} ${JSON.stringify([a, b])}`);
@@ -86,7 +86,7 @@ test('19匹置けたら満席で終了', () => {
 
 test('壊れた保存データを見分ける', () => {
   assert.equal(isValidState(JSON.parse(JSON.stringify(place(game(), 3)))), true);
-  for (const bad of [null, {}, game({ players: 9 }), game({ stage: 3 }), game({ current: 7 }), game({ placed: [{ slot: 50, player: 0, size: 1 }] })]) {
+  for (const bad of [null, {}, game({ players: 9 }), game({ stage: STAGES.length }), game({ current: 7 }), game({ placed: [{ slot: 50, player: 0, size: 1 }] })]) {
     assert.equal(!!isValidState(bad), false);
   }
 });

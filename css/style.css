@@ -143,8 +143,8 @@ h1 small { font-size: .42em; letter-spacing: .2em; }
 .panel > p { font-weight: 700; }
 .players { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
 .players .primary { padding: 0; min-height: 56px; font-size: 1.4rem; }
-#stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
-#stages button { min-height: 48px; padding: 0 2px; border-radius: 14px; background: #f1e6d0; font-size: clamp(.72rem, 3.7vw, .95rem); white-space: nowrap; }
+#stages { display: flex; gap: 6px; margin-top: 6px; }
+#stages button { flex: 1 1 auto; min-height: 48px; padding: 0 4px; border-radius: 14px; background: #f1e6d0; font-size: clamp(.68rem, 3.4vw, .95rem); white-space: nowrap; }
 #stages [aria-pressed="true"] { background: #3d7f2f; color: #fff; }
 .panel #stage-text { margin: 4px 0 8px; font-size: .85rem; font-weight: 400; }
 .sub { display: flex; justify-content: center; gap: 10px; }

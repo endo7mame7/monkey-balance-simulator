@@ -36,12 +36,22 @@ const rugged = [
   [2.55, -1.3, -1, true], [1.95, -2.3, 1, true], [0.95, -2.95, -1, true], [-1.9, -2.7, 0, true],
 ].map(([x, y, h, island = false]) => ({ x, y, h, island }));
 
+// 中央と、放射状の7枚の葉。葉は4枚が長く（3か所）、3枚が短い（2か所）。先ほど垂れて低い。
+export const FRONDS = Array.from({ length: 7 }, (_, i) => ({
+  angle: (i / 7) * 2 * Math.PI - Math.PI / 2,
+  slots: [1, 3, 4, 6].includes(i) ? 3 : 2,
+}));
+const palm = [{ x: 0, y: 0, h: 1 }, ...FRONDS.flatMap(({ angle, slots }) =>
+  [[1.15, 1], [2.13, 0], [3.12, -1]].slice(0, slots).map(([radius, h]) => (
+    { x: radius * Math.cos(angle), y: radius * Math.sin(angle), h })))];
+
 // 傾き = bias（木がもともと持つ偏り）＋ Σ(重さ × 位置)
 // 限界 = base − step × 猿の数 − lift × Σ(重さ × 高さ)
 export const STAGES = [
   { name: 'まるい木', text: '平らで遊びやすい、基本の木', slots: round, bias: [0, 0], base: 8.4, step: 0.4, lift: 0 },
   { name: 'モミの木', text: '段差の大きい3段。上ほど一気に不安定', slots: fir, bias: [0, 0], base: 10.8, step: 0.35, lift: 0.3 },
   { name: 'でこぼこの木', text: '最初から傾いた、28か所の最難関', slots: rugged, bias: [-0.8, 1], base: 12.1, step: 0.75, lift: 0.2 },
+  { name: 'ヤシの木', text: '長い葉の先ほど大きく傾く、南国の木', slots: palm, bias: [0, 0], base: 9.5, step: 0.45, lift: 0.2 },
 ];
 
 const MIN_LIMIT = 0.4;
