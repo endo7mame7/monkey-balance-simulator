@@ -228,6 +228,11 @@ const furMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const ghostMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.6 });
 const badgeMats = badgeTextures.map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, polygonOffset: true, polygonOffsetFactor: -4 }));
 
+// 重いほど太い輪
+const ringGeos = Object.fromEntries([[1, 0.05], [2, 0.12], [3, 0.22]].map(([size, w]) =>
+  [size, new THREE.RingGeometry(0.42, 0.42 + w, 40).rotateX(-Math.PI / 2)]));
+const ringMat = new THREE.MeshBasicMaterial({ color: '#33211a', transparent: true, opacity: 0.6, depthWrite: false });
+
 function makeMonkey(player, size, ghost = false) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(monkeyGeometry(player, size, false), ghost ? ghostMat : furMat);
@@ -584,6 +589,7 @@ export function createScene(canvas) {
 
   let monkeys = [];
   let ghost = null;
+  let ring = null; // 仮置きの足元に出す、重さの輪
   let danger = 0;
   let zoom = 1;
   let zoomTarget = 1;
@@ -626,8 +632,8 @@ export function createScene(canvas) {
   }
 
   function clearGhost() {
-    if (ghost) crown.remove(ghost);
-    ghost = null;
+    if (ghost) crown.remove(ghost, ring);
+    ghost = ring = null;
   }
 
   function fit() {
@@ -748,7 +754,15 @@ export function createScene(canvas) {
         m.scale.set(u.scale * (1 - breathe / 2), u.scale * (1 + breathe), u.scale * (1 - breathe / 2));
       }
     }
-    if (ghost) ghost.position.y = ghost.userData.home.y + 0.08 + (calm.matches ? 0 : Math.sin(clock * 5) * 0.05);
+    if (ghost) {
+      // 小さい猿は軽く跳ね、大ザルはどっしり沈む。台の傾きは変えない。
+      const u = ghost.userData;
+      u.age += dt;
+      const press = calm.matches ? 0 : Math.exp(-u.age * 6) * Math.cos(u.age * 16) * [0, 0.05, 0.12, 0.26][u.size];
+      const hop = calm.matches ? 0 : Math.abs(Math.sin(u.age * 5)) * [0, 0.13, 0.06, 0][u.size];
+      ghost.position.y = u.home.y + 0.02 + hop;
+      ghost.scale.set(u.scale * (1 + press / 2), u.scale * (1 - press), u.scale * (1 + press / 2));
+    }
     if (Math.abs(zoom - zoomTarget) > 1e-3) {
       zoom += (zoomTarget - zoom) * Math.min(1, dt * 3.5);
       fit();
@@ -810,7 +824,10 @@ export function createScene(canvas) {
       ghost = makeMonkey(player, s, true);
       ghost.position.copy(slotPos[slot]);
       ghost.userData.home = slotPos[slot];
-      crown.add(ghost);
+      ghost.userData.age = 0;
+      ring = new THREE.Mesh(ringGeos[s], ringMat);
+      ring.position.copy(slotPos[slot]).y += 0.02;
+      crown.add(ghost, ring);
     },
     clearGhost,
 

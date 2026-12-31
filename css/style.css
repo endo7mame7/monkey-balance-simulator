@@ -59,7 +59,9 @@ button:focus-visible { outline: 3px solid #1c6dd0; outline-offset: 3px; }
 .mark { width: .8em; height: .8em; fill: currentColor; flex: none; }
 
 /* 画面ごとの表示 */
-.hud, .action, #handoff, #title, #result, #error { display: none; }
+.hud, .action, #handoff, #reveal, #title, #result, #error { display: none; }
+[data-phase="reveal"] .hud { display: block; }
+[data-phase="reveal"] #reveal { display: grid; }
 [data-phase="handoff"] .hud, [data-phase="aim"] .hud, [data-phase="busy"] .hud { display: block; }
 [data-phase="aim"] .action { display: block; }
 [data-phase="handoff"] #handoff { display: flex; }
@@ -177,6 +179,32 @@ dialog h2 { margin-bottom: 10px; font-size: 1.3rem; text-align: center; }
 dialog ul { padding-left: 1.2em; margin-bottom: 18px; }
 dialog li + li { margin-top: 6px; }
 dialog form { display: grid; gap: 10px; }
+
+/* 包みを開ける演出 */
+.monkey .wrap { width: 40px; height: 40px; }
+#reveal {
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgb(255 250 240 / .96) 0 100px, rgb(255 250 240 / 0) 210px);
+}
+#reveal > * { grid-area: 1 / 1; }
+#reveal .wrap { width: 150px; height: 150px; animation: shake .45s, burst .2s .45s both; }
+#reveal .pop { display: grid; justify-items: center; opacity: 0; animation: pop .4s .5s cubic-bezier(.2, 1.7, .4, 1) both; }
+#reveal strong { padding: 0 18px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 1.7rem; }
+#reveal[data-size="3"] strong { font-size: 2.2rem; }
+#reveal[data-size="1"] strong { font-size: 1.35rem; }
+[data-phase="reveal"]:has(#reveal[data-size="3"]) #stage { animation: thud .4s .5s; }
+@keyframes shake { 20%, 60% { rotate: -9deg; } 40%, 80% { rotate: 9deg; } }
+@keyframes burst { to { scale: 1.6; opacity: 0; } }
+@keyframes pop { from { scale: .2; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes thud { 20% { translate: 0 12px; } 45% { translate: 0 -7px; } 70% { translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  #reveal .wrap, [data-phase="reveal"]:has(#reveal[data-size="3"]) #stage { animation: none; }
+  #reveal .wrap { display: none; }
+  #reveal .pop { opacity: 1; animation: none; }
+}
 
 /* 背の低い画面 */
 @media (max-height: 600px) {

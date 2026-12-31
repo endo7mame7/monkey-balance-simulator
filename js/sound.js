@@ -162,16 +162,33 @@ const noise = (length, frequency, gain) => whenReady(() => {
   s.start();
 });
 
+// 鳴き声。大きい猿ほど低い。
+function cry(size, delay) {
+  const voice = { 1: 1500, 2: 950, 3: 430 }[size];
+  for (const i of size === 3 ? [0, 1, 2] : [0, 1]) {
+    tone(voice, voice * 1.35, 0.1, { type: size === 3 ? 'square' : 'triangle', gain: size === 3 ? 0.22 : 0.45, delay: delay + i * 0.13 });
+  }
+}
+
 export const sfx = {
   select: () => tone(620, 930, 0.1, { type: 'triangle', gain: 0.45 }),
-  // 着地音のあとに鳴き声。大きい猿ほど低い声。
+  // 包みから出てくる音。大ザルは「ドスン」と響く。
+  reveal(size) {
+    if (size === 3) noise(0.3, 900, 1);
+    cry(size, 0.03);
+  },
+  // 仮置き。小さい猿は軽く、大ザルは葉がきしむ。
+  preview(size) {
+    if (size === 1) return tone(820, 1240, 0.08, { type: 'triangle', gain: 0.4 });
+    if (size === 2) return tone(560, 760, 0.11, { type: 'triangle', gain: 0.45 });
+    tone(360, 270, 0.14, { type: 'triangle', gain: 0.6 });
+    for (let i = 0; i < 3; i++) tone(300 + i * 30, 250 + i * 35, 0.09, { type: 'sawtooth', gain: 0.18, delay: 0.1 + i * 0.09 });
+  },
+  // 着地音のあとに鳴き声。
   land(size) {
     noise(0.12, 1800 - size * 300, 0.5 + size * 0.15);
     tone(620 - size * 90, 260, 0.18, { type: 'triangle', gain: 0.6 });
-    const voice = { 1: 1500, 2: 950, 3: 430 }[size];
-    for (const i of size === 3 ? [0, 1, 2] : [0, 1]) {
-      tone(voice, voice * 1.35, 0.1, { type: size === 3 ? 'square' : 'triangle', gain: size === 3 ? 0.22 : 0.45, delay: 0.14 + i * 0.13 });
-    }
+    cry(size, 0.14);
   },
   creak() {
     for (let i = 0; i < 5; i++) tone(330 + i * 35, 260 + i * 45, 0.11, { type: 'sawtooth', gain: 0.22, delay: 0.5 + i * 0.13 });

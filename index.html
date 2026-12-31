@@ -32,8 +32,10 @@
 
   <button id="handoff" type="button">
     <strong id="handoff-name"></strong>
-    <span>スマホを渡して、タップで開始</span>
+    <span>スマホを渡して、タップで包みを開ける</span>
   </button>
+
+  <div id="reveal" aria-live="polite"></div>
 
   <main id="title">
     <h1>モンキーバランス<br><small>シミュレーター</small></h1>
@@ -67,11 +69,11 @@
     <h2>遊び方</h2>
     <ul>
       <li>順番に猿を1匹ずつ、葉っぱの台に置きます。</li>
-      <li>大きい猿ほど重く、台の端に置くほど大きく傾きます。</li>
+      <li>大きい猿ほど重く（足元の輪が太いほど重い）、台の端に置くほど大きく傾きます。</li>
       <li>高い所に置くほど木は不安定に、くぼ地に置くと安定します。</li>
       <li>猿が増えるほど、木は倒れやすくなります。</li>
       <li>木を倒した人の負けです。</li>
-      <li>「次」には、次の人に来る猿が出ます。</li>
+      <li>猿の大きさは、自分の番に包みを開けるまで分かりません。</li>
     </ul>
     <form method="dialog"><button class="primary">とじる</button></form>
   </dialog>

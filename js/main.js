@@ -44,15 +44,25 @@ const FACES = {
     <path d="M18 36h12" stroke="#33211a" stroke-width="2" stroke-linecap="round"/>`,
 };
 
-function monkeySvg(player, size) {
-  const px = { 1: 30, 2: 36, 3: 46 }[size];
+function monkeySvg(player, size, zoom = 1) {
+  const px = { 1: 30, 2: 36, 3: 46 }[size] * zoom;
   return `<svg width="${px}" height="${px}" viewBox="0 0 48 48" aria-hidden="true">${FACES[size](PLAYERS[player].color)}</svg>`;
 }
+
+// 中身の大きさが分からない、バナナの葉の包み。リボンの色で誰の猿かだけを示す。
+const wrapSvg = (player) => `<svg class="wrap" viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M24 13Q15 8 14 1q8 0 10 8Q26 1 34 1q-1 7-10 12z" fill="#3f8a35"/>
+    <path d="M24 11Q42 13 43 30q0 16-19 16T5 30Q6 13 24 11z" fill="#5aa83e"/>
+    <path d="M24 11Q13 24 15 45M24 11q11 13 9 34" fill="none" stroke="#3f8a35" stroke-width="2"/>
+    <path d="M9 18q15 6 30 0l1.5 4q-16.5 7-33 0z" fill="${PLAYERS[player].color}"/>
+    <text x="24" y="40" text-anchor="middle" font-size="19" font-weight="900" fill="#fffaf0">？</text></svg>`;
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 let scene;
 let state = null;
 let stage = 0;
-let phase = 'title'; // title | handoff | aim | busy | result
+let phase = 'title'; // title | handoff | reveal | aim | busy | result
 let selected = null;
 
 function setPhase(next) {
@@ -64,21 +74,24 @@ function setPlayer(el, p) {
   el.style.setProperty('--player', PLAYERS[p].color);
 }
 
-function renderHud() {
-  const { turn, current, next, placed, status } = state;
+// 今の猿は、手番の人が包みを開けるまで隠す。
+function renderHud(opened) {
+  const { turn, current, placed, status } = state;
   const upcoming = nextPlayer(state);
   setPlayer($('turn'), turn);
   $('turn').innerHTML = `${markSvg(turn)}<span>${PLAYERS[turn].name}の番</span>`;
-  $('now').innerHTML = `${monkeySvg(turn, current)}<b>${SIZE_NAMES[current]}</b>`;
+  $('now').innerHTML = opened ? `${monkeySvg(turn, current)}<b>${SIZE_NAMES[current]}</b>` : wrapSvg(turn);
   // 満席まで残り1匹なら、次の猿は来ない。
   const hasNext = status === 'playing' && placed.length < STAGES[state.stage].slots.length - 1;
-  $('next').innerHTML = hasNext ? `${monkeySvg(upcoming, next)}<b>${SIZE_NAMES[next]}</b>` : '<b>なし</b>';
+  $('next').innerHTML = hasNext ? wrapSvg(upcoming) : '<b>なし</b>';
   $('next-label').textContent = hasNext ? `次（${PLAYERS[upcoming].name}）` : '次';
 }
 
 function select(slot) {
   selected = slot;
   $('place').disabled = slot === null;
+  // 仮置き中は、ボタンにも大きさを出す。
+  $('place').textContent = slot === null ? 'ここに置く' : `${SIZE_NAMES[state.current]}ザルをここに置く`;
   $('hint').textContent = slot === null ? '置く場所をタップ' : '別の場所をタップで選び直し';
   if (slot === null) scene.clearGhost();
   else scene.showGhost(slot, state.turn, state.current);
@@ -93,12 +106,29 @@ function updateBgm() {
 }
 
 function handoff() {
-  renderHud();
+  renderHud(false);
   select(null);
   setPlayer($('handoff'), state.turn);
   $('handoff-name').innerHTML = `${markSvg(state.turn)}${PLAYERS[state.turn].name}の番です`;
   setPhase('handoff');
   updateBgm();
+}
+
+// 包みを開けて、猿の大きさを見せる。
+async function reveal() {
+  const { turn, current } = state;
+  sfx.select();
+  setPlayer($('reveal'), turn);
+  $('reveal').dataset.size = current;
+  $('reveal').innerHTML = `${wrapSvg(turn)}<div class="pop">${monkeySvg(turn, current, 3.6)}<strong>${SIZE_NAMES[current]}ザル</strong></div>`;
+  setPhase('reveal');
+  await wait(450);
+  if (phase !== 'reveal') return; // 途中でやめた
+  sfx.reveal(current);
+  renderHud(true);
+  await wait(950);
+  if (phase !== 'reveal') return;
+  setPhase('aim');
 }
 
 function start(players, first) {
@@ -201,15 +231,14 @@ function bind() {
   }
   $('handoff').addEventListener('click', () => {
     if (phase !== 'handoff') return;
-    sfx.select();
-    setPhase('aim');
+    reveal();
   });
   $('stage').addEventListener('pointerup', (e) => {
     if (phase !== 'aim') return;
     const box = e.currentTarget.getBoundingClientRect();
     const slot = scene.pick(e.clientX - box.left, e.clientY - box.top, (i) => canPlace(state, i));
     if (slot === null) return;
-    sfx.select();
+    sfx.preview(state.current);
     select(slot);
   });
   $('place').addEventListener('click', confirmPlace);
@@ -219,7 +248,7 @@ function bind() {
   $('help-open').addEventListener('click', () => $('help').showModal());
   $('quit-open').addEventListener('click', () => $('quit').showModal());
   $('quit').addEventListener('close', () => {
-    if ($('quit').returnValue === 'yes' && (phase === 'aim' || phase === 'handoff')) toTitle();
+    if ($('quit').returnValue === 'yes' && ['handoff', 'reveal', 'aim'].includes(phase)) toTitle();
     $('quit').returnValue = '';
   });
 }
@@ -251,7 +280,7 @@ async function init() {
   stage = state.stage;
   scene.reset(stage, state.placed);
   if (state.status === 'playing') return handoff();
-  renderHud();
+  renderHud(true);
   finish();
 }
 
